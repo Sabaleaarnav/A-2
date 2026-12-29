@@ -31,4 +31,4 @@ This is a design prototype. The two profiles share a single local browser store.
 
 ## Private beta
 
-The separate [beta client](beta/README.md) uses Google sign-in and the [Supabase journal](supabase/README.md). It includes a dinner log and independent reviews. The rest of the screens in `dist` remain a sample-only design preview.
+The [private release](beta/README.md) bundles the Us, Eats and Train screens with Google sign-in, a [Supabase backend](supabase/README.md) and private photo storage. The original files in `dist` remain a self-contained demo. Deploy only `beta/build` for the real journal.
