@@ -7,16 +7,24 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
     <meta name="theme-color" content="#fbf8f3" />
-    <meta name="referrer" content="no-referrer" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <title>A² · Eats</title>
+    <link rel="apple-touch-icon" href="touch.png" />
+    <meta name="apple-mobile-web-app-title" content="A²" />
+    <title>A² Journal</title>
     <link rel="icon" href="mark.svg" />
     <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="stylesheet" href="leaflet.css" />
     <link rel="stylesheet" href="style.css" />
-    <link rel="stylesheet" href="beta.css" />
+    <link rel="stylesheet" href="beta.css?v=2" />
   </head>
   <body data-page="welcome">
+    <header hidden></header>
+    <button id="pending" hidden role="status"></button>
     <main tabindex="-1" aria-busy="true"><p class="hint">Opening A²…</p></main>
-    <script src="app.js" type="module"></script>
+    <nav aria-label="Main tabs" hidden></nav>
+    <dialog aria-labelledby="sheetTitle"></dialog>
+    <div id="toast" role="status"></div>
+    <script src="app.js?v=2" type="module"></script>
   </body>
 </html>

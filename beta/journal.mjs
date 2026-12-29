@@ -1,4 +1,5 @@
-export const columns = "id,restaurant,area,cuisine,dishes,visited_on,shared";
+export const columns =
+  "id,restaurant,area,cuisine,dishes,visited_on,shared,latitude,longitude";
 export function localDate(now = new Date()) {
   return [
     now.getFullYear(),
@@ -59,8 +60,9 @@ export async function saveDinner(db, row) {
   }
   throw error;
 }
-export async function saveRating(db, id, userId, previous, form) {
+export async function saveRating(db, id, userId, previous, form, votes) {
   const values = {
+    ...(votes ? { votes } : {}),
     stars: Number(form.get("stars")),
     note: form.get("note").trim(),
     would_return: { yes: true, no: false }[form.get("again")] ?? null,

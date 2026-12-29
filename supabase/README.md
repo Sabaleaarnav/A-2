@@ -18,7 +18,9 @@ For an existing deployment where only the second migration appears in history, v
 - Read the signed-in user's own membership before showing any app data. If absent, attempt a first-login claim. Show no data on failure.
 - Insert a2_visits with a client-generated stable UUID, restaurant, visited_on (local date), shared, optional area and cuisine, and an ordered dishes array. A duplicate UUID on retry should trigger a read and comparison. Keep solo meals private. Author and visibility are immutable. The restaurant snapshot belongs only to this visit.
 - Each participant inserts a2_reviews with visit_id, stars, note and would_return. Update only the rating fields on subsequent edits. The database derives author_id. Both participants can read reviews of shared visits. Only the review author can edit or remove their own review. Visit deletion is deliberately deferred pending a decision on partner contributions.
-- This slice omits invitations, media, dish-level votes, place search, workouts, realtime delivery and offline sync. No external providers are needed for policy tests.
+- A visit can include latitude and longitude as a pair. Reviews store one vote per dish in order. The private a2-memories bucket uses paths of the form visit UUID / contributor UUID / image UUID.jpg. Visibility follows the visit. Only the uploader may delete an object.
+- Training policy checks require an exact auth.uid() match and current membership. An invoker trigger copies only opted-in training dates to the shared profile. The start of a new user's first session creates their profile if needed. Suggestions contain no visit reference.
+- No external providers are needed for policy tests.
 
 ## Verification
 
