@@ -28,3 +28,7 @@ This is a design prototype. The two profiles share a single local browser store.
 - `eats.js` handles dining, the map, suggestions, photos and reviews.
 - `train.js` handles the exercise library, workouts, timers and analytics.
 - `style.css` contains the responsive design system.
+
+## Private beta
+
+The separate [beta client](beta/README.md) uses Google sign-in and the [Supabase journal](supabase/README.md). It includes a dinner log and independent reviews. The rest of the screens in `dist` remain a sample-only design preview.
