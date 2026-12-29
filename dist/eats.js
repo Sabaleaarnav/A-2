@@ -22,7 +22,11 @@ const savedPlaces = () =>
     .filter((p) => p.saved.length)
     .sort((a, b) => b.saved.length - a.saved.length);
 const whoSaved = (p) =>
-  p.saved.length === 2 ? "You both saved this" : nameOf(p.saved[0]) + "’s pick";
+  p.saved.length === 0
+    ? area(p)
+    : p.saved.length === 2
+      ? "You both saved this"
+      : nameOf(p.saved[0]) + "’s pick";
 const placeRow = (p, meta) => entry("place:" + p.id, p.img, esc(p.name), meta);
 const bookmark = (p) =>
   btn(
@@ -88,7 +92,7 @@ function eatsContent() {
   }
   const [v, ...past] = visible(),
     p = db.places[v.place];
-  return `<div class="spread">${btn(visitAction(v), pic(v.photos.find((k) => k !== "toast") || p.img, "feature") + `<div class="flex"><h2 class="grow">${esc(p.name)}</h2>${pretty(v.date)}</div>` + hint(v.solo === null ? scores(v) : "Only you"), "story")}<section>${cap("Earlier")}${past.map(visitRow).join("")}</section></div>`;
+  return `<div class="spread"><section>${btn(visitAction(v), pic(v.photos.find((k) => k !== "toast") || p.img, "feature") + `<div class="flex"><h2 class="grow">${esc(p.name)}</h2>${pretty(v.date)}</div>` + hint(v.solo === null ? scores(v) : "Only you"), "story")}${row("newLog", "Log a visit", "", icon("Plus"))}</section><section>${cap("Earlier")}${past.map(visitRow).join("")}</section></div>`;
 }
 pages.eats = () =>
   topbar(
@@ -290,9 +294,16 @@ pages.log = () =>
   select(
     "Place",
     "place",
-    db.places.map((p) => p.name),
-    draft.place,
+    [
+      ["choose", "Choose a place"],
+      ...(draft.pending ? [["new", draft.pending.name]] : []),
+      ...db.places.map((p) => [String(p.id), p.name]),
+    ],
+    String(draft.place),
   ) +
+  (draft.place === "new"
+    ? row("visitPlace", "Edit new place", "", icon("PenLine", 18))
+    : row("visitPlace", "Add a new place", "", icon("Plus", 18))) +
   `<label class="line">Date<input aria-label="Visit date" type="date" max="${offset()}" value="${draft.date}" data-set="date"></label>` +
   select(
     "With",
@@ -362,9 +373,9 @@ function startReview(id, replace = false) {
   review.again ??= true;
   go("review", id, replace);
 }
-function startLog(id = 0, solo = false) {
+function startLog(id, solo = false) {
   draft = {
-    place: +id,
+    place: id === undefined ? "choose" : +id,
     date: offset(),
     solo: solo ? me() : null,
     dishes: [],
@@ -372,6 +383,76 @@ function startLog(id = 0, solo = false) {
     reviews: [null, null],
   };
   go("log");
+}
+// A restaurant entered during a meal stays in the draft until Save visit.
+function placeSheet(forVisit) {
+  const initial = forVisit ? draft.pending : null;
+  sheet(
+    forVisit
+      ? initial
+        ? "Edit new place"
+        : "Add a new place"
+      : "Save a place",
+    field(
+      "Restaurant name",
+      "name",
+      initial?.name,
+      "Restaurant",
+      'required pattern=".*\\S.*"',
+    ) +
+      field("City or neighborhood", "area", initial?.area, "Optional") +
+      field("Cuisine", "cuisine", initial?.cuisine, "Optional"),
+    (values) => {
+      const name = values.name.trim().replace(/\s+/g, " ");
+      if (!name) return notify("Enter a restaurant name.");
+      const details = {
+        name,
+        area: values.area.trim(),
+        cuisine: values.cuisine.trim(),
+      };
+      const matching = db.places.filter(
+        (p) => p.name.trim().toLowerCase() === name.toLowerCase(),
+      );
+      const match =
+        !details.area && matching.length === 1
+          ? matching[0]
+          : matching.find(
+              (p) =>
+                p.area.toLowerCase() ===
+                (details.area || "Local").toLowerCase(),
+            );
+      if (forVisit) {
+        draft.pending = match ? null : details;
+        draft.place = match ? match.id : "new";
+        render();
+        if (match) notify("Using the existing place.");
+        return;
+      }
+      const place = match || createPlace(details);
+      if (!place.saved.includes(me())) {
+        place.saved.push(me());
+        activity(place.id, "saved " + place.name);
+        save();
+      }
+      go("place", place.id);
+    },
+    forVisit ? "Use this place" : "Save place",
+  );
+}
+function createPlace({ name, area, cuisine }) {
+  const id = db.places.length;
+  const place = {
+    id,
+    name,
+    area: area || "Local",
+    cuisine: cuisine || "Restaurant",
+    img: "wine",
+    saved: [],
+    x: 20 + ((id * 27) % 65),
+    y: 12 + ((id * 33) % 70),
+  };
+  db.places.push(place);
+  return place;
 }
 function activity(id, text) {
   db.events.unshift({ id, user: me(), text, date: offset() });
@@ -444,29 +525,10 @@ Object.assign(actions, {
         row("newSolo", "Log a solo meal", "", icon("Lock")) +
         row("newPlace", "Save a new place", "", icon("Bookmark")),
     ),
-  newPlace: () =>
-    sheet(
-      "Save a place",
-      field("Name", "name", "", "Restaurant", "required") +
-        field("Neighborhood", "area", "", "Brooklyn", "required") +
-        field("Cuisine", "cuisine", "", "Italian", "required"),
-      (v) => {
-        const id = db.places.length;
-        db.places.push({
-          ...v,
-          id,
-          img: "wine",
-          saved: [me()],
-          x: 20 + ((id * 27) % 65),
-          y: 12 + ((id * 33) % 70),
-        });
-        activity(id, "saved " + v.name);
-        save();
-        go("place", id);
-      },
-    ),
+  newPlace: () => placeSheet(false),
+  visitPlace: () => placeSheet(true),
   newLog: (id) => startLog(id),
-  newSolo: () => startLog(3, true),
+  newSolo: () => startLog(undefined, true),
   dish: (i) => {
     const d = draft.dishes[i];
     sheet(
@@ -526,11 +588,28 @@ Object.assign(actions, {
   saveVisit: () => {
     if (!draft.date || draft.date > offset())
       return notify("Choose today or an earlier date.");
+    if (draft.place === "choose")
+      return notify("Choose a place or add a new one.");
+    const created = draft.place === "new" ? draft.pending : null;
+    if (created) draft.place = createPlace(created).id;
+    delete draft.pending;
     draft.id = db.visits.length;
     db.visits.unshift(draft);
     if (draft.solo === null)
       activity(draft.place, "logged " + db.places[draft.place].name);
-    save();
+    if (!save()) {
+      db.visits.shift();
+      if (draft.solo === null) db.events.shift();
+      if (created) {
+        db.places.pop();
+        draft.pending = created;
+        draft.place = "new";
+      }
+      notify(
+        "Couldn’t save. Check browser storage or remove a photo and retry.",
+      );
+      return;
+    }
     startReview(draft.id, true);
   },
   editReview: (id) => startReview(id),
@@ -574,7 +653,8 @@ Object.assign(changes, {
     render();
   },
   place: (v) => {
-    draft.place = +v;
+    draft.place = v === "choose" || v === "new" ? v : Number(v);
+    render();
   },
   date: (v) => {
     draft.date = v;

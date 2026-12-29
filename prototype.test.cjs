@@ -113,3 +113,77 @@ test("Input is escaped and zero reps cannot be completed", () => {
  assert.equal(active().blocks[0].sets[0].done,false)
  `);
 });
+test("New dinner place stays in the draft through dish, photo and review entry", () => {
+  harness()(`
+ const count=db.places.length
+ actions.newLog()
+ assert.match(pages.log(),/Add a new place/)
+ actions.saveVisit()
+ assert.equal(db.visits.length,6)
+ draft.date=offset(-1)
+ actions.visitPlace()
+ sheetCallback({name:"  The Green Table  ",area:"",cuisine:""})
+ actions.dish()
+ sheetCallback({name:"Pasta",who:"2"})
+ actions.sample("pasta")
+ assert.equal(db.places.length,count)
+ assert.match(pages.log(),/The Green Table/)
+ actions.saveVisit()
+ assert.equal(page,"review")
+ actions.star(4)
+ actions.saveReview()
+ db=restore()
+ const place=db.places[count]
+ assert.equal(place.name,"The Green Table")
+ assert.equal(place.saved.length,0)
+ assert.equal(db.visits[0].place,count)
+ assert.equal(db.visits[0].reviews[1].stars,4)
+ assert.equal(db.visits[0].photos[0],"pasta")
+ assert.equal(db.visits[0].dishes[0].name,"Pasta")
+ assert.equal(db.visits[0].date,offset(-1))
+ assert.ok(!("pending" in db.visits[0]))
+ assert.ok(pages.map().includes("The Green Table"))
+ `);
+});
+test("Cancel, reselect, or reuse an existing venue without creating extra places", () => {
+  harness()(`
+ const size=db.places.length
+ actions.newLog()
+ actions.visitPlace()
+ sheetCallback({name:"Never saved",area:"",cuisine:""})
+ back()
+ assert.equal(db.places.length,size)
+ actions.newSolo()
+ actions.visitPlace()
+ sheetCallback({name:" lILia ",area:"",cuisine:""})
+ assert.equal(draft.place,0)
+ actions.saveVisit()
+ assert.equal(db.visits[0].solo,me())
+ assert.equal(db.places.length,size)
+ actions.newLog()
+ actions.visitPlace()
+ sheetCallback({name:"Unused",area:"",cuisine:""})
+ changes.place("1")
+ actions.saveVisit()
+ assert.equal(db.visits[0].place,1)
+ assert.equal(db.places.length,size)
+ `);
+});
+test("Storage failure leaves a retryable visit and no duplicate restaurant", () => {
+  harness()(`
+ actions.newLog()
+ actions.visitPlace()
+ sheetCallback({name:"Supper Club",area:"West Side",cuisine:"Italian"})
+ const write=localStorage.setItem
+ localStorage.setItem=()=>{throw Error("quota")}
+ actions.saveVisit()
+ assert.equal(page,"log")
+ assert.equal(db.places.length,6)
+ assert.equal(db.visits.length,6)
+ assert.equal(db.events.length,0)
+ localStorage.setItem=write
+ actions.saveVisit()
+ assert.equal(db.places.length,7)
+ assert.equal(db.visits.length,7)
+ `);
+});
